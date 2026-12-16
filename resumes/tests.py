@@ -1,4 +1,6 @@
 import json
+import urllib.error
+from io import BytesIO
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -7,8 +9,41 @@ from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 
+from .email import ResendEmailError, send_verification_email
 from .models import Analysis, CV, User
 from . import ai
+
+
+class ResendEmailTests(APITestCase):
+	def test_request_includes_descriptive_user_agent(self):
+		with patch("resumes.email.urllib.request.urlopen") as mock_urlopen:
+			mock_urlopen.return_value.__enter__.return_value.status = 200
+			send_verification_email("recipient@example.com", "123456")
+
+		request = mock_urlopen.call_args.args[0]
+		self.assertEqual(
+			request.get_header("User-agent"),
+			"cvora-backend/1.0",
+		)
+
+	def test_http_error_includes_resend_response_body(self):
+		http_error = urllib.error.HTTPError(
+			"https://api.resend.com/emails",
+			403,
+			"Forbidden",
+			{},
+			BytesIO(b'{"message":"Verify your sending domain"}'),
+		)
+
+		with patch(
+			"resumes.email.urllib.request.urlopen",
+			side_effect=http_error,
+		):
+			with self.assertRaisesRegex(
+				ResendEmailError,
+				"HTTP 403.*Verify your sending domain",
+			):
+				send_verification_email("recipient@example.com", "123456")
 
 
 class CVApiTests(APITestCase):

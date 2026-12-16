@@ -27,6 +27,7 @@ def send_verification_email(recipient, verification_code):
 		headers={
 			"Authorization": f"Bearer {settings.RESEND_API_KEY}",
 			"Content-Type": "application/json",
+			"User-Agent": "cvora-backend/1.0",
 		},
 		method="POST",
 	)
@@ -40,5 +41,11 @@ def send_verification_email(recipient, verification_code):
 				raise ResendEmailError(
 					f"Resend returned unexpected status {response.status}."
 				)
-	except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as exc:
+	except urllib.error.HTTPError as exc:
+		response_body = exc.read(2048).decode("utf-8", errors="replace").strip()
+		message = f"Resend returned HTTP {exc.code}"
+		if response_body:
+			message = f"{message}: {response_body}"
+		raise ResendEmailError(message) from exc
+	except (urllib.error.URLError, TimeoutError) as exc:
 		raise ResendEmailError("Resend email request failed.") from exc

@@ -29,7 +29,14 @@ CSRF_TRUSTED_ORIGINS = [
 # Database
 DATABASE_URL = os.getenv("DATABASE_URL")
 
-if DATABASE_URL:
+if DEBUG:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
+elif DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.config(
             default=DATABASE_URL,
@@ -38,7 +45,7 @@ if DATABASE_URL:
         )
     }
 else:
-    # Local development fallback
+    # Production fallback
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
